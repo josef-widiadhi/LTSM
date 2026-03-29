@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLM Forge — Specialized Language Model Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <polygon points="14,2 26,8 26,20 14,26 2,20 2,8" fill="none" stroke="#00ff88" stroke-width="1.5"/>
+            <polygon points="14,7 21,11 21,17 14,21 7,17 7,11" fill="#00ff88" opacity="0.15"/>
+            <circle cx="14" cy="14" r="3" fill="#00ff88"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <span class="logo-name">SLM Forge</span>
+          <span class="logo-sub">v2.0</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-view="dashboard" onclick="showView('dashboard')">
+          <span class="nav-icon">⬡</span><span>Projects</span>
+        </button>
+        <button class="nav-item" data-view="models" onclick="showView('models')">
+          <span class="nav-icon">◈</span><span>Models</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-status" id="ollama-status">
+        <div class="status-dot offline"></div>
+        <span>Ollama: checking…</span>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+
+      <!-- Dashboard View -->
+      <div id="dashboard-view" class="view active">
+        <header class="page-header">
+          <div>
+            <h1>Knowledge Projects</h1>
+            <p class="page-sub">Build specialized language models from any domain</p>
+          </div>
+          <button class="btn btn-primary" onclick="showModal('create-project-modal')">
+            <svg width="14" height="14" viewBox="0 0 14 14"><line x1="7" y1="1" x2="7" y2="13" stroke="currentColor" stroke-width="1.5"/><line x1="1" y1="7" x2="13" y2="7" stroke="currentColor" stroke-width="1.5"/></svg>
+            New Project
+          </button>
+        </header>
+        <div class="projects-grid" id="projects-container">
+          <div class="empty-state" id="projects-empty">
+            <div class="empty-icon">◈</div>
+            <h3>No projects yet</h3>
+            <p>Create your first SLM project to get started</p>
+            <button class="btn btn-primary" onclick="showModal('create-project-modal')">Create Project</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Project Detail View -->
+      <div id="project-view" class="view">
+        <div class="project-topbar">
+          <button class="back-btn" onclick="showView('dashboard')">
+            <svg width="16" height="16" viewBox="0 0 16 16"><path d="M10 3L5 8L10 13" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+            Projects
+          </button>
+          <div class="project-title-row">
+            <span id="proj-name-header">Project</span>
+            <span class="status-badge" id="proj-status-badge">idle</span>
+          </div>
+          <div class="project-topic-row" id="proj-topic-header"></div>
+        </div>
+
+        <div class="pipeline-tabs">
+          <button class="ptab active" data-tab="overview" onclick="switchTab('overview')"><span>01</span> Overview</button>
+          <button class="ptab" data-tab="sources" onclick="switchTab('sources')"><span>02</span> Sources</button>
+          <button class="ptab" data-tab="crawl" onclick="switchTab('crawl')"><span>03</span> Crawl</button>
+          <button class="ptab" data-tab="train" onclick="switchTab('train')"><span>04</span> Train</button>
+          <button class="ptab" data-tab="chat" onclick="switchTab('chat')"><span>05</span> Deploy</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="overview-tab" class="tab-panel active">
+          <div class="overview-grid">
+            <div class="stat-tile">
+              <div class="stat-num" id="stat-docs">0</div>
+              <div class="stat-lbl">Documents</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num" id="stat-urls">0</div>
+              <div class="stat-lbl">Sources</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num" id="stat-valid">0</div>
+              <div class="stat-lbl">Validated</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num" id="stat-stage">—</div>
+              <div class="stat-lbl">Stage</div>
+            </div>
+          </div>
+
+          <div class="progress-block" id="progress-block">
+            <div class="progress-header">
+              <span id="progress-stage-label">Idle</span>
+              <span id="progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+            </div>
+            <div class="progress-log" id="progress-log"></div>
+          </div>
+
+          <div class="config-section">
+            <h3>Model Configuration</h3>
+            <div class="config-row">
+              <div class="field-group">
+                <label>LLM (Validation & DPO)</label>
+                <select id="proj-llm-select" class="select" onchange="updateProjectModel('llm')"></select>
+              </div>
+              <div class="field-group">
+                <label>SLM Base (Training)</label>
+                <select id="proj-slm-select" class="select" onchange="updateProjectModel('slm')"></select>
+              </div>
+            </div>
+            <div class="field-group" style="margin-top:1rem">
+              <label>System Prompt <span class="label-hint">— injected into every inference call</span></label>
+              <textarea id="proj-system-prompt" class="textarea" rows="3" placeholder="You are an expert assistant specialized in..."></textarea>
+              <button class="btn btn-sm btn-ghost" onclick="saveSystemPrompt()">Save Prompt</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sources Tab -->
+        <div id="sources-tab" class="tab-panel">
+          <div class="tab-toolbar">
+            <button class="btn btn-accent" onclick="suggestSources()">
+              <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1l1.5 3.5L12 6l-3.5 1.5L7 11l-1.5-3.5L2 6l3.5-1.5z" fill="currentColor"/></svg>
+              AI Suggest Sources
+            </button>
+            <button class="btn btn-ghost" onclick="showModal('add-url-modal')">+ Add URL</button>
+            <div class="spacer"></div>
+            <input type="text" id="url-search" class="input-sm" placeholder="Filter URLs…" oninput="filterUrls()">
+          </div>
+          <div class="url-list" id="url-list">
+            <div class="empty-state-sm">No sources added yet. Use AI Suggest or add manually.</div>
+          </div>
+        </div>
+
+        <!-- Crawl Tab -->
+        <div id="crawl-tab" class="tab-panel">
+          <div class="two-col">
+            <div class="config-card">
+              <h3>Crawler Settings</h3>
+              <div class="field-group">
+                <label>Max Pages</label>
+                <input type="number" id="crawl-max-pages" value="50" min="1" max="500" class="input">
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="crawl-dedup" checked class="toggle-cb">
+                  <span class="toggle-track"></span>
+                  Enable Deduplication
+                </label>
+              </div>
+              <div class="field-group" id="dedup-options">
+                <label>Similarity Threshold <strong id="dedup-val">0.85</strong></label>
+                <input type="range" id="crawl-threshold" min="0.50" max="0.99" step="0.01" value="0.85"
+                  class="range" oninput="document.getElementById('dedup-val').textContent=this.value">
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="crawl-llm-merge" class="toggle-cb">
+                  <span class="toggle-track"></span>
+                  LLM Merge (vs Remove)
+                </label>
+              </div>
+              <button class="btn btn-primary btn-full" id="start-crawl-btn" onclick="startCrawl()">
+                <svg width="14" height="14" viewBox="0 0 14 14"><polygon points="3,1 13,7 3,13" fill="currentColor"/></svg>
+                Start Crawling
+              </button>
+            </div>
+
+            <div class="stats-card">
+              <h3>Crawl Progress</h3>
+              <div class="crawl-metrics" id="crawl-metrics">
+                <div class="metric"><span class="metric-val" id="cm-crawled">0</span><span class="metric-lbl">Crawled</span></div>
+                <div class="metric"><span class="metric-val" id="cm-dedup">0</span><span class="metric-lbl">After Dedup</span></div>
+                <div class="metric"><span class="metric-val" id="cm-valid">0</span><span class="metric-lbl">Validated</span></div>
+                <div class="metric"><span class="metric-val" id="cm-reject">0</span><span class="metric-lbl">Rejected</span></div>
+              </div>
+              <div class="log-terminal" id="crawl-log">
+                <span class="log-placeholder">// awaiting crawl…</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Train Tab -->
+        <div id="train-tab" class="tab-panel">
+          <div class="two-col">
+            <div class="config-card">
+              <h3>Training Settings</h3>
+              <div class="field-row">
+                <div class="field-group">
+                  <label>Epochs</label>
+                  <input type="number" id="train-epochs" value="3" min="1" max="10" class="input">
+                </div>
+                <div class="field-group">
+                  <label>Learning Rate</label>
+                  <input type="number" id="train-lr" value="0.0002" step="0.0001" class="input">
+                </div>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="train-dpo" class="toggle-cb" onchange="toggleDpoOptions()">
+                  <span class="toggle-track"></span>
+                  Enable DPO Alignment
+                </label>
+              </div>
+              <div id="dpo-options" style="display:none">
+                <div class="field-group">
+                  <label>DPO Negative Strategy</label>
+                  <select id="dpo-strategy" class="select">
+                    <option value="adversarial">Adversarial (LLM generates bad response)</option>
+                    <option value="shuffled">Shuffled (sentence disorder)</option>
+                    <option value="truncated">Truncated (cut to 1/3)</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-full" id="start-train-btn" onclick="startTraining()">
+                <svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="2" width="4" height="10" fill="currentColor"/><rect x="8" y="2" width="4" height="10" fill="currentColor"/></svg>
+                Start Training
+              </button>
+              <button class="btn btn-ghost btn-full" id="stop-train-btn" onclick="stopTraining()" style="display:none; margin-top:0.5rem">Stop</button>
+            </div>
+
+            <div class="stats-card">
+              <h3>Training Log</h3>
+              <div class="train-progress-row">
+                <div class="progress-track">
+                  <div class="progress-fill" id="train-progress-fill" style="width:0%"></div>
+                </div>
+                <span id="train-pct">0%</span>
+              </div>
+              <div class="log-terminal" id="train-log">
+                <span class="log-placeholder">// training log…</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat / Deploy Tab -->
+        <div id="chat-tab" class="tab-panel">
+          <div class="chat-wrap">
+            <div class="chat-header">
+              <div class="chat-model-info">
+                <span class="chat-model-badge" id="chat-model-name">—</span>
+                <div class="chat-toggles">
+                  <label class="pill-toggle">
+                    <input type="checkbox" id="chat-rag" checked>
+                    <span>RAG</span>
+                  </label>
+                  <label class="pill-toggle">
+                    <input type="checkbox" id="chat-kg" checked>
+                    <span>KG</span>
+                  </label>
+                </div>
+              </div>
+              <button class="btn btn-ghost btn-sm" onclick="clearChat()">Clear</button>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+              <div class="chat-welcome" id="chat-welcome">
+                <div class="welcome-icon">◈</div>
+                <p id="welcome-text">Your trained SLM is ready. Ask it anything.</p>
+              </div>
+            </div>
+            <div class="chat-input-row">
+              <textarea id="chat-input" class="chat-textarea" placeholder="Ask your trained model…" rows="1"
+                onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"
+                oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+              <button class="btn btn-primary chat-send" onclick="sendMessage()">
+                <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8l12-6-5 6 5 6z" fill="currentColor"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Models View -->
+      <div id="models-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Model Registry</h1>
+            <p class="page-sub">Manage Ollama models for validation and training</p>
+          </div>
+        </header>
+        <div class="model-section">
+          <h2>LLM Models <span class="section-hint">— for validation, DPO & inference</span></h2>
+          <div class="model-grid" id="llm-grid"></div>
+        </div>
+        <div class="model-section">
+          <h2>SLM Base Models <span class="section-hint">— for fine-tuning with unSloth</span></h2>
+          <div class="model-grid" id="slm-grid"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ===== MODALS ===== -->
+
+  <!-- Create Project -->
+  <div class="modal-bg" id="create-project-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>New SLM Project</h2>
+        <button class="modal-close" onclick="closeModal('create-project-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="domain-presets" id="domain-presets">
+          <p class="preset-label">Quick start with a domain preset:</p>
+          <div class="preset-grid" id="preset-grid"></div>
+        </div>
+        <div class="divider-text">— or configure manually —</div>
+        <div class="field-group">
+          <label>Project Name <span class="req">*</span></label>
+          <input type="text" id="new-name" class="input" placeholder="e.g., Pentest Agent Runner v1">
+        </div>
+        <div class="field-group">
+          <label>Description</label>
+          <input type="text" id="new-desc" class="input" placeholder="Brief description of what this SLM will do">
+        </div>
+        <div class="field-group">
+          <label>Topic / Domain <span class="req">*</span></label>
+          <textarea id="new-topic" class="textarea" rows="3"
+            placeholder="Describe the specialization domain in detail. E.g.: Penetration testing, OWASP vulnerabilities, exploit development, CVE analysis, network scanning, privilege escalation, red team operations…"></textarea>
+          <small>Be specific — this drives URL suggestions, content validation, and training data generation.</small>
+        </div>
+        <div class="field-group">
+          <label>System Prompt <span class="label-hint">— injected at inference</span></label>
+          <textarea id="new-system-prompt" class="textarea" rows="2"
+            placeholder="You are an expert penetration testing AI agent…"></textarea>
+        </div>
+        <div class="field-row">
+          <div class="field-group">
+            <label>LLM Model</label>
+            <select id="new-llm" class="select"></select>
+          </div>
+          <div class="field-group">
+            <label>SLM Base Model</label>
+            <select id="new-slm" class="select"></select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('create-project-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="createProject()">Create Project</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add URL -->
+  <div class="modal-bg" id="add-url-modal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Add Source URL</h2>
+        <button class="modal-close" onclick="closeModal('add-url-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label>URL <span class="req">*</span></label>
+          <input type="url" id="new-url" class="input" placeholder="https://…">
+        </div>
+        <div class="field-group">
+          <label>Title</label>
+          <input type="text" id="new-url-title" class="input" placeholder="Optional label">
+        </div>
+        <div class="field-group">
+          <label>Priority <strong id="url-priority-val">5</strong>/10</label>
+          <input type="range" id="new-url-priority" min="1" max="10" value="5" class="range"
+            oninput="document.getElementById('url-priority-val').textContent=this.value">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('add-url-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="addUrl()">Add URL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pull Model -->
+  <div class="modal-bg" id="pull-model-modal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Pulling Model</h2>
+      </div>
+      <div class="modal-body">
+        <p class="pull-model-name" id="pull-model-name">—</p>
+        <div class="progress-track" style="margin:1rem 0">
+          <div class="progress-fill" id="pull-progress" style="width:0%"></div>
+        </div>
+        <p class="pull-status" id="pull-status">Initializing…</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div id="toasts"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
